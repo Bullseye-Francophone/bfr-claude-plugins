@@ -1,5 +1,6 @@
 local resolver = require("lib.resolver")
 local findingsLib = require("lib.findings")
+local model = require("lib.missionModel")
 
 local M = { name = "resources", layer = "vanilla" }
 
@@ -21,8 +22,9 @@ function M.run(project)
     injected[path:match("([^/\\]+)$")] = true
   end
 
-  local function isInjected(fileName)
+  local function isInjected(fileName, key)
     if injected[fileName] then return true end
+    if model.isBuildInjectedKey(project, key, fileName) then return true end
     if project.hasVmctMarkers and fileName:match("^veaf%-scripts?.*%.lua$") then return true end
     return false
   end
@@ -50,7 +52,7 @@ function M.run(project)
       add("warning", "RES-ORPHAN-KEY",
         key .. " is declared in mapResource but never referenced", "l10n/DEFAULT/mapResource")
     end
-    if not project.l10nFiles[fileName] and not isInjected(fileName) then
+    if not project.l10nFiles[fileName] and not isInjected(fileName, key) then
       local isLuaFile = fileName:match("%.lua$") ~= nil
       local vmctNotInstalled = isLuaFile
         and project.hasVmctMarkers
