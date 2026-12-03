@@ -14,6 +14,11 @@ rem veaf-tools' own output is captured to a temp log, never shown on success. On
 rem failure, stderr gets "miz2json: veaf-tools export failed for <input> (exit N)"
 rem followed by the whole log (miz2json.sh shows only its last lines; tailing a
 rem UTF-8 log is not reliable in batch, and a failure log is short).
+rem The log and the stdout-mode export live in a work folder private to this
+rem process, removed on every exit after its creation. %RANDOM% is seeded from the
+rem clock, so two cmd.exe started in the same second draw the same names: the
+rem folder is claimed with mkdir, which fails when it already exists, and a
+rem collision draws again (issue #14).
 rem Exit codes: 0 success, 1 export failed, 2 usage.
 set "DIR=%~dp0"
 
@@ -30,41 +35,47 @@ if not exist "%VT%" if not defined VEAF_TOOLS set "VT=veaf-tools"
 set "INPUT=%~1"
 if "%INPUT%"=="" goto :usage
 set "OUT=%~2"
-set "VT_LOG=%TEMP%\miz2json-log-%RANDOM%%RANDOM%%RANDOM%.txt"
+
+set "WORK_DIR_ATTEMPTS=0"
+:claimWorkDir
+set /a WORK_DIR_ATTEMPTS+=1
+if %WORK_DIR_ATTEMPTS% GTR 100 goto :noWorkDir
+set "WORK_DIR=%TEMP%\miz2json-%RANDOM%%RANDOM%%RANDOM%"
+mkdir "%WORK_DIR%" 2>nul || goto :claimWorkDir
+set "VT_LOG=%WORK_DIR%\veaf-tools.log"
 if not "%OUT%"=="" goto :exportToFile
 
 rem Every exit is a top-level `exit /b` reached by goto: an `exit /b` nested in a
 rem parenthesized block did not carry its code out, so a failed export answered 0.
 rem VT_CODE is read right after the call, at top level, for the same reason.
-set "TEMP_EXPORT=%TEMP%\miz2json-%RANDOM%%RANDOM%%RANDOM%.json"
+rem A missing log means cmd could not open it for the redirection: veaf-tools never
+rem ran, and ERRORLEVEL still holds whatever came before.
+set "TEMP_EXPORT=%WORK_DIR%\export.json"
 "%VT%" export "%INPUT%" "%TEMP_EXPORT%" --format json %COMPACT% --no-pause >"%VT_LOG%" 2>&1
 set "VT_CODE=%ERRORLEVEL%"
-if not "%VT_CODE%"=="0" goto :temporaryExportFailed
-if not exist "%TEMP_EXPORT%" goto :temporaryExportFailed
+if not exist "%VT_LOG%" goto :logNotWritten
+if not "%VT_CODE%"=="0" goto :exportFailed
+if not exist "%TEMP_EXPORT%" goto :exportFailed
 set "EXPORTED_BYTES=0"
 for %%E in ("%TEMP_EXPORT%") do set "EXPORTED_BYTES=%%~zE"
-if not defined EXPORTED_BYTES goto :temporaryExportFailed
-if "%EXPORTED_BYTES%"=="0" goto :temporaryExportFailed
+if not defined EXPORTED_BYTES goto :exportFailed
+if "%EXPORTED_BYTES%"=="0" goto :exportFailed
 type "%TEMP_EXPORT%"
-del "%TEMP_EXPORT%" 2>nul
-del "%VT_LOG%" 2>nul
+rd /s /q "%WORK_DIR%" 2>nul
 exit /b 0
 
 :exportToFile
 "%VT%" export "%INPUT%" "%OUT%" --format json %COMPACT% --no-pause >"%VT_LOG%" 2>&1
 set "VT_CODE=%ERRORLEVEL%"
+if not exist "%VT_LOG%" goto :logNotWritten
 if not "%VT_CODE%"=="0" goto :exportFailed
 if not exist "%OUT%" goto :exportFailed
 set "EXPORTED_BYTES=0"
 for %%E in ("%OUT%") do set "EXPORTED_BYTES=%%~zE"
 if not defined EXPORTED_BYTES goto :exportFailed
 if "%EXPORTED_BYTES%"=="0" goto :exportFailed
-del "%VT_LOG%" 2>nul
+rd /s /q "%WORK_DIR%" 2>nul
 exit /b 0
-
-:temporaryExportFailed
-del "%TEMP_EXPORT%" 2>nul
-goto :exportFailed
 
 :exportFailed
 rem No parenthesized block here: an input path such as "Program Files (x86)" would close it.
@@ -76,7 +87,16 @@ echo miz2json: veaf-tools export failed for %INPUT% (exit 0 but no JSON written)
 :showLog
 if exist "%VT_LOG%" echo miz2json: veaf-tools output: 1>&2
 if exist "%VT_LOG%" type "%VT_LOG%" 1>&2
-del "%VT_LOG%" 2>nul
+rd /s /q "%WORK_DIR%" 2>nul
+exit /b 1
+
+:logNotWritten
+echo miz2json: cannot write the veaf-tools log %VT_LOG%, so veaf-tools was not run for %INPUT% 1>&2
+rd /s /q "%WORK_DIR%" 2>nul
+exit /b 1
+
+:noWorkDir
+echo miz2json: cannot create a private work folder under %TEMP% 1>&2
 exit /b 1
 
 :usage
