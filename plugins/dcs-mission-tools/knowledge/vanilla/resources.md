@@ -121,6 +121,20 @@ silence, scripts are never loaded. Real-world case: beacon `.ogg` files declared
 referenced in 28 missions across a campaign but absent from every mission archive —
 discovered only when testing on a clean install.
 
+On a VEAF v6 project (a `mission.yaml` at its root), every `VEAF_MapKey*` key belongs to
+the veaf-tools build: it removes them all and registers again what it injects (spawn
+database, framework bundle, community and mission scripts, sounds, checklist images, runtime bridge). Such a
+key in an extracted source is the previous build's output, so its file is not looked for
+in `l10n/DEFAULT`.
+
+Sounds are the exception. The build declares under `VEAF_MapKey_Sound_n` every `.ogg` that no
+other `mapResource` key declares: the mission's own, from its `l10n/DEFAULT`, and the CTLD/CSAR
+sounds the tool ships in `published/src/scripts/community/sounds/` for the modules the mission
+enables. A key whose file is named like a sound the tool ships is not checked -- mizlint does not
+read `mission.yaml`, so this holds even when that module is disabled and the build does not
+supply it ; a mission sound under another name, missing from `l10n/DEFAULT`, would vanish in
+silence at the next build, so its key is still reported. Any other key is checked as above.
+
 ### RES-ENCODING (error)
 
 A key is declared with a file name that matches an on-disk file only after accounting for
