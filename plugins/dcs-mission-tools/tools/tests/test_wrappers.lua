@@ -168,4 +168,43 @@ t.eq("wrappers: miz2json.sh stays silent on stderr when the export succeeds", qu
 local leftovers = shell('ls -A "' .. sandbox .. '/tmpdir"')
 t.eq("wrappers: miz2json.sh leaves no temp file behind", (leftovers:gsub("EXIT:%d+%s*$", "")), "")
 
+-- Several miz2json.sh started together must each get their own log and export
+-- (issue #14: miz2json.cmd named them from %RANDOM%, which repeats within a second).
+writeExecutable(sandbox .. "/slowExport", "#!/bin/sh\nsleep 1\nprintf '{\"pid\":%s}' \"$$\" > \"$3\"\n")
+local PARALLEL_CALLS = 6
+local parallelDir = sandbox .. "/parallel"
+shell('mkdir -p "' .. parallelDir .. '/tmpdir"')
+local parallelLaunch = { "for index in" }
+for index = 1, PARALLEL_CALLS do parallelLaunch[#parallelLaunch + 1] = " " .. index end
+parallelLaunch[#parallelLaunch + 1] = '; do ' ..
+  '( env TMPDIR="' .. parallelDir .. '/tmpdir" VEAF_TOOLS="' .. sandbox .. '/slowExport" ' ..
+  'sh "' .. sandbox .. '/miz2json.sh" "' .. FIXTURE .. '" "' .. parallelDir .. '/file-$index.json" ' ..
+  '>/dev/null 2>&1; echo $? > "' .. parallelDir .. '/file-$index.code" ) & ' ..
+  '( env TMPDIR="' .. parallelDir .. '/tmpdir" VEAF_TOOLS="' .. sandbox .. '/slowExport" ' ..
+  'sh "' .. sandbox .. '/miz2json.sh" "' .. FIXTURE .. '" ' ..
+  '>"' .. parallelDir .. '/stdout-$index.json" 2>/dev/null; echo $? > "' .. parallelDir .. '/stdout-$index.code" ) & ' ..
+  'done; wait'
+shell(table.concat(parallelLaunch))
+
+local exportedPids = {}
+local distinctExports = 0
+for index = 1, PARALLEL_CALLS do
+  for _, mode in ipairs({ "file", "stdout" }) do
+    local exitCode = readFile(parallelDir .. "/" .. mode .. "-" .. index .. ".code")
+    local export = readFile(parallelDir .. "/" .. mode .. "-" .. index .. ".json") or ""
+    t.eq("wrappers: parallel miz2json.sh " .. mode .. " call " .. index .. " succeeds",
+      exitCode and exitCode:match("%d+"), "0")
+    local pid = export:match('^{"pid":(%d+)}$')
+    t.check("wrappers: parallel miz2json.sh " .. mode .. " call " .. index .. " emits its own export",
+      pid ~= nil, "got " .. export)
+    if pid and not exportedPids[pid] then
+      exportedPids[pid] = true
+      distinctExports = distinctExports + 1
+    end
+  end
+end
+t.eq("wrappers: parallel miz2json.sh calls never share an export", distinctExports, 2 * PARALLEL_CALLS)
+local parallelLeftovers = shell('ls -A "' .. parallelDir .. '/tmpdir"')
+t.eq("wrappers: parallel miz2json.sh calls leave no temp file behind", parallelLeftovers, "")
+
 shell('rm -rf "' .. sandbox .. '"')

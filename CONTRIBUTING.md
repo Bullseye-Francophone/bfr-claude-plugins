@@ -55,9 +55,11 @@ The suite is dependency-free and must end with `N passed, 0 failed` (followed by
 **Known limitation on Windows:** the whole suite runs, through portable helpers in `tools/tests/helpers.lua` (exit codes, temp paths, directory creation and removal). Two things are skipped, explicitly:
 
 - `fs: listFiles handles quotes in names` — always skipped: Windows forbids `"` in file names.
-- `test_wrappers.lua` (the `miz2json.sh` / `mizlint.sh` launchers) needs an `sh` on `PATH`. Run the suite from **Git Bash** (or MSYS2) to cover it; from cmd or PowerShell it is reported as skipped. The `.cmd` launchers have no automated test.
+- `test_wrappers.lua` (the `miz2json.sh` / `mizlint.sh` launchers) needs an `sh` on `PATH`. Run the suite from **Git Bash** (or MSYS2) to cover it; from cmd or PowerShell it is reported as skipped.
 
 A Windows run is green only with those skips; the launcher tests still need a Git Bash run before calling a change done.
+
+Conversely, `test_miz2json_cmd.lua` (the `miz2json.cmd` launcher: parallel calls sharing one `%TEMP%`, failure paths) runs only on Windows and is reported as skipped on macOS and Linux: a change to `miz2json.cmd` needs a Windows run before it is done. The other `.cmd` launchers have no automated test.
 
 ## Validating the plugin
 
