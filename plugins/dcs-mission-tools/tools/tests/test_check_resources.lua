@@ -57,7 +57,7 @@ t.eq("resources: exactly one missing-file for the ogg", missingOgg, 1)
 -- Sounds (VEAF_MapKey_Sound_n) are the exception: a key whose file is named like a
 -- sound the tool ships for CTLD/CSAR (veafToolSounds) is not checked -- mizlint does
 -- not read mission.yaml, so this holds even when that module is disabled and the
--- build does not supply it ; a mission sound under another name stays checked.
+-- build does not supply it; a mission sound under another name stays checked.
 local function v6Project(isV6, toolSounds)
   return {
     root = "/tmp/fake", missionDir = "/tmp/fake/src/mission", l10nDir = "/tmp/fake/src/mission/l10n/DEFAULT",

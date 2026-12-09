@@ -132,7 +132,7 @@ other `mapResource` key declares: the mission's own, from its `l10n/DEFAULT`, an
 sounds the tool ships in `published/src/scripts/community/sounds/` for the modules the mission
 enables. A key whose file is named like a sound the tool ships is not checked -- mizlint does not
 read `mission.yaml`, so this holds even when that module is disabled and the build does not
-supply it ; a mission sound under another name, missing from `l10n/DEFAULT`, would vanish in
+supply it; a mission sound under another name, missing from `l10n/DEFAULT`, would vanish in
 silence at the next build, so its key is still reported. Any other key is checked as above.
 
 ### RES-ENCODING (error)
