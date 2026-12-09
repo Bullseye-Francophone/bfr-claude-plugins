@@ -48,6 +48,9 @@ copyFile(l10nSource .. "/dictionary", v6Root .. "/src/mission/l10n/DEFAULT/dicti
 copyFile(l10nSource .. "/mapResource", v6Root .. "/src/mission/l10n/DEFAULT/mapResource")
 writeFile(v6Root .. "/mission.yaml", "mission:\n  name: fixture\n")
 writeFile(v6Root .. "/published/src/scripts/community/sounds/CSAR.ogg", "")
+-- The builder takes only sounds/<name>, never a subfolder: a file under sounds/sub/ is not shipped.
+t.makeDirs(v6Root .. "/published/src/scripts/community/sounds/sub")
+writeFile(v6Root .. "/published/src/scripts/community/sounds/sub/mission-briefing.ogg", "")
 local v6Project, v6Err = model.loadProject(v6Root)
 t.eq("model: v6 project loads", v6Err, nil)
 t.eq("model: mission.yaml marks a v6 project", v6Project and v6Project.veafV6, true)
@@ -55,5 +58,6 @@ t.eq("model: tool sounds read from published", v6Project and v6Project.veafToolS
 t.eq("model: VEAF_MapKey key is build-owned on v6", model.isBuildInjectedKey(v6Project or {}, "VEAF_MapKey_SpawnData", "veaf-spawn-data.lua"), true)
 t.eq("model: other key is not build-owned on v6", model.isBuildInjectedKey(v6Project or {}, "ResKey_Action_1", "missing.ogg"), false)
 t.eq("model: a sound the tool ships is build-owned on v6", model.isBuildInjectedKey(v6Project or {}, "VEAF_MapKey_Sound_0", "CSAR.ogg"), true)
+t.eq("model: a sound in a subfolder of sounds/ is not a tool sound", v6Project and v6Project.veafToolSounds["mission-briefing.ogg"], nil)
 t.eq("model: a mission sound is not build-owned on v6", model.isBuildInjectedKey(v6Project or {}, "VEAF_MapKey_Sound_1", "mission-briefing.ogg"), false)
 t.removeTree(v6Root)

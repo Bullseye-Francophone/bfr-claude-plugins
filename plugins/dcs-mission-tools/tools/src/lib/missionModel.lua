@@ -137,7 +137,11 @@ local function loadFolder(root)
   local veafV6 = detectVeafV6(root)
   local veafToolSounds = {}
   if veafV6 then
-    veafToolSounds = indexBasenames(fs.listFiles(fs.join(root, table.unpack(M.VEAF_V6_TOOL_SOUNDS_DIR))))
+    local toolSoundsDir = fs.join(root, table.unpack(M.VEAF_V6_TOOL_SOUNDS_DIR))
+    for _, path in ipairs(fs.listFiles(toolSoundsDir)) do
+      local soundName = fs.basename(path)
+      if fs.exists(fs.join(toolSoundsDir, soundName)) then veafToolSounds[soundName] = true end
+    end
   end
 
   return {
