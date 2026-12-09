@@ -43,27 +43,8 @@ local function detectVmctMarkers(dictionary)
   return type(predicate) == "string" and predicate:find("-- scripts", 1, true) ~= nil
 end
 
--- VEAF v6 (veaf-tools mission builder): a mission project is configured by a
--- `mission.yaml` at its root. Every mapResource key under this prefix belongs to
--- the build: the builder removes all of them, then registers what it injects
--- (spawn database, framework bundle, community and mission scripts, sounds,
--- checklist images, the runtime bridge) -- veaf-tools
--- `mission_constants.VEAF_MAP_KEY_PREFIX` and `MissionBuilderWorker.clear_veaf_triggers`
--- (its nested `_find_veaf_triggers`). Such a key in an extracted source is the
--- previous build's output: the next build drops it and writes it again from the
--- files it finds, so its absence from l10n/DEFAULT is not reported.
+-- VEAF v6 build-owned mapResource keys: see knowledge/vanilla/resources.md (RES-MISSING-FILE).
 M.VEAF_V6_BUILD_KEY_PREFIX = "VEAF_MapKey"
-
--- Sounds are the exception. The build declares under VEAF_MapKey_Sound_n every .ogg
--- that no other mapResource key declares: the mission's own, from its l10n/DEFAULT,
--- and the CTLD/CSAR sounds the tool ships in published/src/scripts/community/sounds/
--- for the modules the mission enables
--- (`MissionBuilderWorker.get_collected_community_sound_files` and
--- `_build_sound_declaration_actions`). A key whose file is named like a sound the
--- tool ships is not checked -- mizlint does not read mission.yaml, so this holds even
--- when that module is disabled and the build does not supply it ; a mission sound
--- under another name, missing from l10n/DEFAULT, would vanish in silence at the next
--- build, so its key is still reported.
 M.VEAF_V6_SOUND_KEY_PREFIX = "VEAF_MapKey_Sound_"
 M.VEAF_V6_TOOL_SOUNDS_DIR = { "published", "src", "scripts", "community", "sounds" }
 
@@ -75,7 +56,6 @@ local function startsWith(text, prefix)
   return text:sub(1, #prefix) == prefix
 end
 
--- Whether a mapResource key is one the VEAF v6 build owns and re-injects.
 function M.isBuildInjectedKey(project, key, fileName)
   if not project.veafV6 or type(key) ~= "string" then return false end
   if not startsWith(key, M.VEAF_V6_BUILD_KEY_PREFIX) then return false end
