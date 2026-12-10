@@ -100,7 +100,7 @@ tools\mizlint.cmd all <path> --checks-dir <extra-checks-dir>
 | Code | Severity | Description |
 |------|----------|-------------|
 | `RES-UNDECLARED-KEY` | error | A key referenced in triggers or scripts is not declared in `dictionary` or `mapResource` |
-| `RES-MISSING-FILE` | error | A file declared in `mapResource` does not exist on disk and is not build-injected |
+| `RES-MISSING-FILE` | error | A file declared in `mapResource` does not exist on disk and is not build-injected (on a VEAF v6 project -- `mission.yaml` at its root -- every `VEAF_MapKey*` entry counts as build-injected, except a `VEAF_MapKey_Sound_*` entry whose file is not named like a sound the tool ships in `published/src/scripts/community/sounds/`; mizlint does not read `mission.yaml`, so a sound so named counts as build-injected even when its module is disabled and the build does not supply it) |
 | `RES-ENCODING` | error | A declared filename matches a file on disk only after mojibake normalization — the build will break |
 | `RES-ORPHAN-KEY` | warning | A key is declared in `dictionary` or `mapResource` but never referenced |
 | `RES-ORPHAN-FILE` | warning | A file exists in `l10n/DEFAULT` but is not declared in `mapResource` |
@@ -157,7 +157,8 @@ return {
   layer = "vanilla",        -- "vanilla" | "mist" | "vmct"
   run   = function(project)
     -- project fields: root, mission, dictionary, mapResource, l10nFiles,
-    --   scriptFiles, scriptText, communityScripts, hasVmctMarkers
+    --   scriptFiles, scriptText, communityScripts, hasVmctMarkers, veafV6,
+    --   veafToolSounds
     local findings = {}
     -- table.insert(findings, {
     --   check    = "my-check",

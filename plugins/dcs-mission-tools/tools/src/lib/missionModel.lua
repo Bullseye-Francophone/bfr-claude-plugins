@@ -43,6 +43,26 @@ local function detectVmctMarkers(dictionary)
   return type(predicate) == "string" and predicate:find("-- scripts", 1, true) ~= nil
 end
 
+-- VEAF v6 build-owned mapResource keys: see knowledge/vanilla/resources.md (RES-MISSING-FILE).
+M.VEAF_V6_BUILD_KEY_PREFIX = "VEAF_MapKey"
+M.VEAF_V6_SOUND_KEY_PREFIX = "VEAF_MapKey_Sound_"
+M.VEAF_V6_TOOL_SOUNDS_DIR = { "published", "src", "scripts", "community", "sounds" }
+
+local function detectVeafV6(root)
+  return fs.exists(fs.join(root, "mission.yaml"))
+end
+
+local function startsWith(text, prefix)
+  return text:sub(1, #prefix) == prefix
+end
+
+function M.isBuildInjectedKey(project, key, fileName)
+  if not project.veafV6 or type(key) ~= "string" then return false end
+  if not startsWith(key, M.VEAF_V6_BUILD_KEY_PREFIX) then return false end
+  if startsWith(key, M.VEAF_V6_SOUND_KEY_PREFIX) then return (project.veafToolSounds or {})[fileName] == true end
+  return true
+end
+
 -- An extracted VEAF mission project: src/mission tree + src/scripts + node_modules.
 local function loadFolder(root)
   local missionDir = fs.join(root, "src", "mission")
@@ -94,6 +114,16 @@ local function loadFolder(root)
   local communityDir = fs.join(root, "node_modules", "veaf-mission-creation-tools", "src", "scripts", "community")
   local communityScripts = indexBasenames(fs.listFiles(communityDir))
 
+  local veafV6 = detectVeafV6(root)
+  local veafToolSounds = {}
+  if veafV6 then
+    local toolSoundsDir = fs.join(root, table.unpack(M.VEAF_V6_TOOL_SOUNDS_DIR))
+    for _, path in ipairs(fs.listFiles(toolSoundsDir)) do
+      local soundName = fs.basename(path)
+      if fs.exists(fs.join(toolSoundsDir, soundName)) then veafToolSounds[soundName] = true end
+    end
+  end
+
   return {
     root = root,
     missionDir = missionDir,
@@ -107,6 +137,8 @@ local function loadFolder(root)
     scriptText = table.concat(scriptChunks, "\n"),
     communityScripts = communityScripts,
     hasVmctMarkers = detectVmctMarkers(dictionary),
+    veafV6 = veafV6,
+    veafToolSounds = veafToolSounds,
   }
 end
 
@@ -156,6 +188,9 @@ local function loadMiz(mizPath)
     scriptText = table.concat(scriptChunks, "\n"),
     communityScripts = communityScripts,
     hasVmctMarkers = detectVmctMarkers(exported.dictionary),
+    -- A built archive already carries every injected file in l10n/DEFAULT.
+    veafV6 = false,
+    veafToolSounds = {},
   }
 end
 
